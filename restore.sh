@@ -25,7 +25,7 @@ What this script does:
   1. Symlinks tmux / nvim / yazi configs into ~/.config and zsh dotfiles
      (.zshrc / .zshenv / .zimrc) into $HOME
      (existing paths are backed up as *.bak.YYYYMMDD-HHMMSS).
-  2. Installs required tools (zsh, tmux, Neovim, fd, fzf, rg, zoxide, starship, lazygit, yazi).
+  2. Installs required tools (zsh, tmux, Neovim, fzf, zoxide, bat, ripgrep, fd, eza, htop, lazygit, yazi, starship).
   3. Installs TPM plugins, LazyVim plugins, Mason tools and Yazi flavors.
 EOF
 }
@@ -281,6 +281,47 @@ ensure_zoxide() {
   fi
 }
 
+ensure_eza() {
+  have eza && return 0
+
+  local arch url tmp
+  case "$(uname -m)" in
+    x86_64|amd64) arch="x86_64" ;;
+    aarch64|arm64) arch="aarch64" ;;
+    *) warn "不支持的架构 $(uname -m)，跳过 eza"; return 0 ;;
+  esac
+
+  url="$(latest_asset_url eza-community/eza "eza_${arch}-unknown-linux-gnu\\.tar\\.gz")"
+  if [ -z "$url" ]; then
+    warn "无法获取 eza 安装包"
+    return 0
+  fi
+
+  tmp="$(mktemp -d)"
+  if curl -fsSL "$url" -o "$tmp/eza.tar.gz" && tar -xzf "$tmp/eza.tar.gz" -C "$tmp"; then
+    local eza_bin
+    eza_bin="$(find "$tmp" -type f -name eza | head -n1)"
+    if [ -n "$eza_bin" ]; then
+      mkdir -p "$BIN_DIR"
+      install -m 0755 "$eza_bin" "$BIN_DIR/eza"
+      log "eza 已安装: $BIN_DIR/eza"
+    else
+      warn "eza 压缩包结构异常"
+    fi
+  else
+    warn "eza 安装失败"
+  fi
+  rm -rf "$tmp"
+}
+
+ensure_bat_alias() {
+  if have batcat && ! have bat; then
+    mkdir -p "$BIN_DIR"
+    ln -sf "$(command -v batcat)" "$BIN_DIR/bat"
+    log "创建 bat -> batcat 软链接"
+  fi
+}
+
 ensure_starship() {
   have starship && return 0
 
@@ -302,24 +343,23 @@ ensure_fd_alias() {
 install_deps() {
   log "检查并安装依赖..."
   if have apt-get; then
-    apt_install git curl unzip tar ca-certificates fzf fd-find ripgrep build-essential cmake gdb make zsh || warn "部分 apt 依赖安装失败"
+    apt_install git curl unzip tar ca-certificates fzf fd-find ripgrep bat htop build-essential cmake gdb make zsh || warn "部分 apt 依赖安装失败"
   else
     warn "未检测到 apt-get；跳过系统包安装，仅尝试常用工具安装"
   fi
 
   ensure_fd_alias
+  ensure_bat_alias
   ensure_tmux
   ensure_neovim
   ensure_lazygit
   ensure_yazi
   ensure_zoxide
+  ensure_eza
   ensure_starship
 
   if have zsh && [ "$(basename "${SHELL:-bash}")" != "zsh" ]; then
     warn "当前登录 shell 不是 zsh，可运行: chsh -s $(command -v zsh)"
-  fi
-  if ! have eza; then
-    warn "未检测到 eza；zsh 的 eza aliases 将回退为普通 ls"
   fi
   if ! have opencode; then
     warn "未检测到 opencode；opencode.nvim 需要它，可安装后重启 Neovim（例如 npm i -g @opencode/cli）"
