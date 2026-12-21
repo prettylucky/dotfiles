@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore tmux / Neovim / Yazi configs and install their dependencies.
+# Restore tmux / Neovim / Yazi / zsh configs and install their dependencies.
 # Tested target: Ubuntu/Debian WSL or Linux (x86_64 / aarch64).
 set -euo pipefail
 
@@ -22,9 +22,10 @@ Options:
   -h, --help      Show this help
 
 What this script does:
-  1. Symlinks tmux / nvim / yazi configs from this repository into ~/.config
+  1. Symlinks tmux / nvim / yazi configs into ~/.config and zsh dotfiles
+     (.zshrc / .zshenv / .zimrc) into $HOME
      (existing paths are backed up as *.bak.YYYYMMDD-HHMMSS).
-  2. Installs required tools (tmux, Neovim, fd, fzf, rg, zoxide, lazygit, yazi).
+  2. Installs required tools (zsh, tmux, Neovim, fd, fzf, rg, zoxide, starship, lazygit, yazi).
   3. Installs TPM plugins, LazyVim plugins, Mason tools and Yazi flavors.
 EOF
 }
@@ -71,6 +72,9 @@ link_configs() {
   backup_and_link "$REPO_DIR/.config/tmux/tmux.conf" "$CONFIG_DIR/tmux/tmux.conf"
   backup_and_link "$REPO_DIR/.config/yazi/theme.toml" "$CONFIG_DIR/yazi/theme.toml"
   backup_and_link "$REPO_DIR/.config/yazi/package.toml" "$CONFIG_DIR/yazi/package.toml"
+  backup_and_link "$REPO_DIR/.zshrc" "$HOME/.zshrc"
+  backup_and_link "$REPO_DIR/.zshenv" "$HOME/.zshenv"
+  backup_and_link "$REPO_DIR/.zimrc" "$HOME/.zimrc"
 }
 
 version_ge() {
@@ -277,6 +281,16 @@ ensure_zoxide() {
   fi
 }
 
+ensure_starship() {
+  have starship && return 0
+
+  log "通过官方脚本安装 Starship..."
+  mkdir -p "$BIN_DIR"
+  if ! curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$BIN_DIR"; then
+    warn "Starship 安装失败"
+  fi
+}
+
 ensure_fd_alias() {
   if have fdfind && ! have fd; then
     mkdir -p "$BIN_DIR"
@@ -288,7 +302,7 @@ ensure_fd_alias() {
 install_deps() {
   log "检查并安装依赖..."
   if have apt-get; then
-    apt_install git curl unzip tar ca-certificates fzf fd-find ripgrep build-essential cmake gdb make || warn "部分 apt 依赖安装失败"
+    apt_install git curl unzip tar ca-certificates fzf fd-find ripgrep build-essential cmake gdb make zsh || warn "部分 apt 依赖安装失败"
   else
     warn "未检测到 apt-get；跳过系统包安装，仅尝试常用工具安装"
   fi
@@ -299,7 +313,14 @@ install_deps() {
   ensure_lazygit
   ensure_yazi
   ensure_zoxide
+  ensure_starship
 
+  if have zsh && [ "$(basename "${SHELL:-bash}")" != "zsh" ]; then
+    warn "当前登录 shell 不是 zsh，可运行: chsh -s $(command -v zsh)"
+  fi
+  if ! have eza; then
+    warn "未检测到 eza；zsh 的 eza aliases 将回退为普通 ls"
+  fi
   if ! have opencode; then
     warn "未检测到 opencode；opencode.nvim 需要它，可安装后重启 Neovim（例如 npm i -g @opencode/cli）"
   fi
