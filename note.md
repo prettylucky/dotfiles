@@ -8,11 +8,11 @@
 - prompt：starship
 
 "小工具"
-- fzf
-- zoxide
+- fzf: 模糊查找文件, ctrl+r 模糊查找历史记录，ctrl+t 交互式查找文件并将文件路径输出，alt+c 搜索目录并自动进入（有点类似zi）
+- zoxide: 快速智能进入目录，替代cd
 - bat: 带颜色的cat
-- ripgrep
-- fd
+- ripgrep: grep替代品
+- fd: find替代品，相比于fzf，fd属于精确查找，可以在脚本中使用，日常终端交互使用fzf.
 - eza：ls替代品
 - htop: top 替代品
 - lazygit
