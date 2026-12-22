@@ -281,6 +281,42 @@ ensure_zoxide() {
   fi
 }
 
+ensure_fzf() {
+  if have fzf && version_ge "$(fzf --version 2>/dev/null | awk '{print $1}')" "0.48"; then
+    return 0
+  fi
+
+  local arch url tmp
+  case "$(uname -m)" in
+    x86_64|amd64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) warn "不支持的架构 $(uname -m)，跳过 fzf 安装"; return 0 ;;
+  esac
+
+  url="$(latest_asset_url junegunn/fzf "fzf-[0-9][^\" ]*-linux_${arch}\\.tar\\.gz")"
+  if [ -z "$url" ]; then
+    warn "无法获取 fzf 安装包"
+    return 0
+  fi
+
+  tmp="$(mktemp -d)"
+  if curl -fsSL "$url" -o "$tmp/fzf.tar.gz" && tar -xzf "$tmp/fzf.tar.gz" -C "$tmp"; then
+    local fzf_bin
+    fzf_bin="$(find "$tmp" -type f -name fzf | head -n1)"
+    if [ -n "$fzf_bin" ]; then
+      mkdir -p "$BIN_DIR"
+      install -m 0755 "$fzf_bin" "$BIN_DIR/fzf"
+      hash -r 2>/dev/null || true
+      log "fzf 已安装: $BIN_DIR/fzf"
+    else
+      warn "fzf 压缩包结构异常"
+    fi
+  else
+    warn "fzf 安装失败"
+  fi
+  rm -rf "$tmp"
+}
+
 ensure_eza() {
   have eza && return 0
 
@@ -343,13 +379,14 @@ ensure_fd_alias() {
 install_deps() {
   log "检查并安装依赖..."
   if have apt-get; then
-    apt_install git curl unzip tar ca-certificates fzf fd-find ripgrep bat htop build-essential cmake gdb make zsh || warn "部分 apt 依赖安装失败"
+    apt_install git curl unzip tar ca-certificates fd-find ripgrep bat htop build-essential cmake gdb make zsh || warn "部分 apt 依赖安装失败"
   else
     warn "未检测到 apt-get；跳过系统包安装，仅尝试常用工具安装"
   fi
 
   ensure_fd_alias
   ensure_bat_alias
+  ensure_fzf
   ensure_tmux
   ensure_neovim
   ensure_lazygit

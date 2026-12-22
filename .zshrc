@@ -178,5 +178,9 @@ fi
 
 # fzf: Ctrl+R 历史 / Ctrl+T 文件 / Alt+C 目录
 if command -v fzf >/dev/null 2>&1; then
-  source <(fzf --zsh)
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)
+  elif [[ -r /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+    source /usr/share/doc/fzf/examples/key-bindings.zsh
+  fi
 fi
