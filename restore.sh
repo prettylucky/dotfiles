@@ -22,11 +22,13 @@ Options:
   -h, --help      Show this help
 
 What this script does:
-  1. Symlinks tmux / nvim / yazi configs into ~/.config and zsh dotfiles
+  1. Asks for a proxy IP/port (optional) for GitHub downloads and writes it into
+     .zshrc's proxy function; leaves it unchanged if left empty.
+  2. Symlinks tmux / nvim / yazi configs into ~/.config and zsh dotfiles
      (.zshrc / .zshenv / .zimrc) into $HOME
      (existing paths are backed up as *.bak.YYYYMMDD-HHMMSS).
-  2. Installs required tools (zsh, tmux, Neovim, fzf, zoxide, bat, ripgrep, fd, eza, htop, lazygit, yazi, starship).
-  3. Installs TPM plugins, LazyVim plugins, Mason tools and Yazi flavors.
+  3. Installs required tools (zsh, tmux, Neovim, fzf, zoxide, bat, ripgrep, fd, eza, htop, lazygit, yazi, starship).
+  4. Installs TPM plugins, LazyVim plugins, Mason tools and Yazi flavors.
 EOF
 }
 
@@ -45,13 +47,25 @@ die()  { printf '\033[1;31m[dotfiles]\033[0m %s\n' "$*" >&2; exit 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-backup_and_link() {
+relative_target() {
   local src="$1" dst="$2"
+  realpath --relative-to="$(dirname "$dst")" "$src"
+}
+
+backup_and_link() {
+  local src="$1" dst="$2" rel
   [ -e "$src" ] || die "缺少仓库配置: $src"
   mkdir -p "$(dirname "$dst")"
+  rel="$(relative_target "$src" "$dst")"
+
+  if [ -L "$dst" ] && [ "$(readlink "$dst" 2>/dev/null || true)" = "$rel" ]; then
+    log "已链接，跳过: $dst"
+    return 0
+  fi
 
   if [ -L "$dst" ] && [ "$(readlink -f "$dst" 2>/dev/null || true)" = "$(readlink -f "$src")" ]; then
-    log "已链接，跳过: $dst"
+    ln -sfn "$rel" "$dst"
+    log "已更新为相对链接: $dst -> $rel"
     return 0
   fi
 
@@ -61,8 +75,64 @@ backup_and_link() {
     log "备份 $dst -> $backup"
   fi
 
-  ln -s "$src" "$dst"
-  log "链接 $dst -> $src"
+  ln -s "$rel" "$dst"
+  log "链接 $dst -> $rel"
+}
+
+configure_proxy() {
+  local zshrc="$REPO_DIR/.zshrc"
+  local current proxy_ip proxy_port proxy_url
+
+  current="$(grep -oE 'http://[0-9A-Za-z._-]+:[0-9]+' "$zshrc" 2>/dev/null | head -n1 || true)"
+  printf '\n[dotfiles] 配置代理（用于恢复期间访问 GitHub，留空跳过）\n'
+  if [ -n "$current" ]; then
+    printf '[dotfiles] 当前 .zshrc 代理: %s\n' "$current"
+  fi
+
+  if ! read -r -p '代理 IP: ' proxy_ip; then
+    log "未输入代理 IP，跳过代理配置"
+    return 0
+  fi
+  if [ -z "$proxy_ip" ]; then
+    log "跳过代理配置"
+    return 0
+  fi
+  while [[ ! "$proxy_ip" =~ ^[A-Za-z0-9._-]+$ ]]; do
+    warn "代理 IP/主机名格式无效: $proxy_ip"
+    if ! read -r -p '代理 IP: ' proxy_ip; then
+      log "未输入代理 IP，跳过代理配置"
+      return 0
+    fi
+    if [ -z "$proxy_ip" ]; then
+      log "跳过代理配置"
+      return 0
+    fi
+  done
+
+  if ! read -r -p '代理端口 (1-65535): ' proxy_port; then
+    warn "未输入代理端口，跳过代理配置"
+    return 0
+  fi
+  while [[ ! "$proxy_port" =~ ^[0-9]+$ ]] || [ "$proxy_port" -lt 1 ] || [ "$proxy_port" -gt 65535 ]; do
+    warn "代理端口无效: $proxy_port"
+    if ! read -r -p '代理端口 (1-65535): ' proxy_port; then
+      warn "未输入代理端口，跳过代理配置"
+      return 0
+    fi
+  done
+
+  proxy_url="http://${proxy_ip}:${proxy_port}"
+  export http_proxy="$proxy_url"
+  export https_proxy="$proxy_url"
+  export HTTP_PROXY="$proxy_url"
+  export HTTPS_PROXY="$proxy_url"
+
+  if [ -f "$zshrc" ] && sed -i -E "/^proxy\(\) \{/,/^\}/ s#http://[^\"[:space:]]+#${proxy_url}#g" "$zshrc"; then
+    log "已更新 $zshrc 的 proxy 函数: $proxy_url"
+  else
+    warn "未能写入 $zshrc 的 proxy 函数"
+  fi
+  log "本次恢复已启用代理: $proxy_url"
 }
 
 link_configs() {
@@ -203,7 +273,7 @@ ensure_neovim() {
     mkdir -p "$HOME/.local/opt" "$BIN_DIR"
     rm -rf "$HOME/.local/opt/nvim"
     mv "$dir" "$HOME/.local/opt/nvim"
-    ln -sf "$HOME/.local/opt/nvim/bin/nvim" "$BIN_DIR/nvim"
+    ln -sfn "$(relative_target "$HOME/.local/opt/nvim/bin/nvim" "$BIN_DIR/nvim")" "$BIN_DIR/nvim"
     log "Neovim 已安装: $BIN_DIR/nvim"
   else
     warn "Neovim 压缩包结构异常"
@@ -353,7 +423,7 @@ ensure_eza() {
 ensure_bat_alias() {
   if have batcat && ! have bat; then
     mkdir -p "$BIN_DIR"
-    ln -sf "$(command -v batcat)" "$BIN_DIR/bat"
+    ln -sfn "$(relative_target "$(command -v batcat)" "$BIN_DIR/bat")" "$BIN_DIR/bat"
     log "创建 bat -> batcat 软链接"
   fi
 }
@@ -371,7 +441,7 @@ ensure_starship() {
 ensure_fd_alias() {
   if have fdfind && ! have fd; then
     mkdir -p "$BIN_DIR"
-    ln -sf "$(command -v fdfind)" "$BIN_DIR/fd"
+    ln -sfn "$(relative_target "$(command -v fdfind)" "$BIN_DIR/fd")" "$BIN_DIR/fd"
     log "创建 fd -> fdfind 软链接"
   fi
 }
@@ -449,6 +519,7 @@ install_plugins() {
 }
 
 main() {
+  configure_proxy
   link_configs
   if [ "$SKIP_DEPS" -eq 0 ]; then
     install_deps

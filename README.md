@@ -36,6 +36,8 @@ cd ~/dotfiles
 
 恢复脚本会：
 
+先交互式询问代理 IP 和端口（可留空跳过）：代理仅用于本次恢复访问 GitHub，并会同步写入 `.zshrc` 的 `proxy` 函数。
+
 1. 将以下配置软链接到仓库（已有文件会先备份为 `*.bak.YYYYMMDD-HHMMSS`）：
    - `~/.config/nvim`
    - `~/.config/tmux/tmux.conf`
