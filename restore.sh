@@ -22,8 +22,8 @@ Options:
   -h, --help      Show this help
 
 What this script does:
-  1. Asks for a proxy IP/port (optional) for GitHub downloads and writes it into
-     .zshrc's proxy function; leaves it unchanged if left empty.
+  1. Asks for a proxy IP/port (optional) for GitHub downloads and writes
+     PROXY_HOST/PROXY_PORT into .config/.zshrc.diy; leaves it unchanged if left empty.
   2. Symlinks tmux / nvim / yazi configs into ~/.config and zsh dotfiles
      (.zshrc / .zshenv / .zimrc) into $HOME
      (existing paths are backed up as *.bak.YYYYMMDD-HHMMSS).
@@ -80,13 +80,19 @@ backup_and_link() {
 }
 
 configure_proxy() {
-  local zshrc="$REPO_DIR/.zshrc"
-  local current proxy_ip proxy_port proxy_url
+  local zshrc_diy="$REPO_DIR/.config/.zshrc.diy"
+  local current="" cur_host cur_port proxy_ip proxy_port proxy_url
 
-  current="$(grep -oE 'http://[0-9A-Za-z._-]+:[0-9]+' "$zshrc" 2>/dev/null | head -n1 || true)"
+  if [ -f "$zshrc_diy" ]; then
+    cur_host="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?PROXY_HOST=["'"'"']?([^"'"'"'[:space:]#]+).*/\2/p' "$zshrc_diy" | tail -n1)"
+    cur_port="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?PROXY_PORT=["'"'"']?([0-9]+).*/\2/p' "$zshrc_diy" | tail -n1)"
+    if [ -n "$cur_host" ] && [ -n "$cur_port" ]; then
+      current="http://${cur_host}:${cur_port}"
+    fi
+  fi
   printf '\n[dotfiles] 配置代理（用于恢复期间访问 GitHub，留空跳过）\n'
   if [ -n "$current" ]; then
-    printf '[dotfiles] 当前 .zshrc 代理: %s\n' "$current"
+    printf '[dotfiles] 当前代理配置: %s\n' "$current"
   fi
 
   if ! read -r -p '代理 IP: ' proxy_ip; then
@@ -127,10 +133,24 @@ configure_proxy() {
   export HTTP_PROXY="$proxy_url"
   export HTTPS_PROXY="$proxy_url"
 
-  if [ -f "$zshrc" ] && sed -i -E "/^proxy\(\) \{/,/^\}/ s#http://[^\"[:space:]]+#${proxy_url}#g" "$zshrc"; then
-    log "已更新 $zshrc 的 proxy 函数: $proxy_url"
+  mkdir -p "$(dirname "$zshrc_diy")"
+  if [ ! -f "$zshrc_diy" ]; then
+    printf '%s\n' '# 每台电脑本地自定义配置（已被 .gitignore 忽略，不会提交到 Git）' '' '# 代理服务器地址（proxy set 使用）' > "$zshrc_diy"
+  fi
+  if grep -qE '^[[:space:]]*(export[[:space:]]+)?PROXY_HOST=' "$zshrc_diy"; then
+    sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?PROXY_HOST=.*|PROXY_HOST=\"${proxy_ip}\"|" "$zshrc_diy"
   else
-    warn "未能写入 $zshrc 的 proxy 函数"
+    printf '\nPROXY_HOST="%s"\n' "$proxy_ip" >> "$zshrc_diy"
+  fi
+  if grep -qE '^[[:space:]]*(export[[:space:]]+)?PROXY_PORT=' "$zshrc_diy"; then
+    sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?PROXY_PORT=.*|PROXY_PORT=\"${proxy_port}\"|" "$zshrc_diy"
+  else
+    printf 'PROXY_PORT="%s"\n' "$proxy_port" >> "$zshrc_diy"
+  fi
+  if grep -qF "PROXY_HOST=\"${proxy_ip}\"" "$zshrc_diy" && grep -qF "PROXY_PORT=\"${proxy_port}\"" "$zshrc_diy"; then
+    log "已更新 $zshrc_diy 的代理配置: $proxy_url"
+  else
+    warn "未能写入 $zshrc_diy 的代理配置"
   fi
   log "本次恢复已启用代理: $proxy_url"
 }

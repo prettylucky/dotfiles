@@ -21,9 +21,10 @@ Linux / WSL 个人配置备份：zsh（Zim + Starship）、tmux、Neovim（LazyV
     │   └── lua/plugins/               # 插件配置（colorscheme、explorer、opencode、terminal...）
     ├── tmux/
     │   └── tmux.conf                  # TPM、Nord、CPU/RAM、resurrect/continuum
-    └── yazi/
-        ├── package.toml               # Catppuccin flavors 等包声明
-        └── theme.toml                 # dark/light flavor 选择
+    ├── yazi/
+    │   ├── package.toml               # Catppuccin flavors 等包声明
+    │   └── theme.toml                 # dark/light flavor 选择
+    └── .zshrc.diy                     # 本机自定义配置（被 .gitignore 忽略，不提交）
 ```
 
 ## 一键恢复
@@ -36,7 +37,7 @@ cd ~/dotfiles
 
 恢复脚本会：
 
-先交互式询问代理 IP 和端口（可留空跳过）：代理仅用于本次恢复访问 GitHub，并会同步写入 `.zshrc` 的 `proxy` 函数。
+先交互式询问代理 IP 和端口（可留空跳过）：代理仅用于本次恢复访问 GitHub，并会写入 `.config/.zshrc.diy` 的 `PROXY_HOST` / `PROXY_PORT`（该文件不纳入 Git）。
 
 1. 将以下配置软链接到仓库（已有文件会先备份为 `*.bak.YYYYMMDD-HHMMSS`）：
    - `~/.config/nvim`
@@ -85,7 +86,13 @@ cd ~/dotfiles
 
 以下内容保留自当前 WSL 环境，换电脑或换网络后按需修改：
 
-- `.zshrc` 的 `proxy` 函数使用 `http://192.168.1.3:7890`
+- `.config/.zshrc.diy`（不提交到 Git）用于保存每台电脑的自定义配置；`.zshrc` 会自动加载它（存在时）
+- 在本机示例中，`.config/.zshrc.diy` 设置代理地址：
+  ```zsh
+  PROXY_HOST="192.168.1.3"
+  PROXY_PORT="7890"
+  ```
+  换电脑后修改这两个变量即可，其他本机专属配置也可以写到该文件
 - `.zshenv` 会过滤 `/mnt/*` 并重新加入 `/mnt/d/Software/Microsoft VS Code/bin`
 - 如需默认 shell 为 zsh，执行：
 
@@ -112,5 +119,6 @@ yazi        # 会读取 ~/.config/yazi/theme.toml 与 package.toml
 - 插件源码（`~/.tmux/plugins`、`~/.local/share/nvim/lazy`、`~/.local/share/nvim/mason`、`~/.zim`）
 - `~/.config/opencode/service.json`、OpenCode 数据库、API Key
 - `~/.ssh`、`~/.gnupg`、`~/.npmrc`、`~/.config/shell_gpt/.sgptrc` 等凭据
+- 本机自定义配置（`.config/.zshrc.diy`，已加入 `.gitignore`）
 - shell 历史（如 `~/.zsh_history`）、缓存、日志、二进制文件
 - `~/.nvm`、`vcpkg`、C++ 业务项目和构建产物

@@ -130,14 +130,24 @@ export NVM_DIR="$HOME/.nvm"
 [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
 
 # proxy：代理开关 (proxy set | proxy unset/reset | proxy 显示状态)
+# PROXY_HOST / PROXY_PORT 在 .config/.zshrc.diy 中按机器配置
 proxy() {
+  local proxy_url=""
+  if [[ -n "${PROXY_HOST:-}" && -n "${PROXY_PORT:-}" ]]; then
+    proxy_url="http://${PROXY_HOST}:${PROXY_PORT}"
+  fi
+
   case "${1:-}" in
   set | on)
-    export http_proxy="http://192.168.1.3:7890"
-    export https_proxy="http://192.168.1.3:7890"
-    export HTTP_PROXY="http://192.168.1.3:7890"
-    export HTTPS_PROXY="http://192.168.1.3:7890"
-    echo "proxy set: http://192.168.1.3:7890"
+    if [[ -z "$proxy_url" ]]; then
+      echo "proxy 未配置：请在 .config/.zshrc.diy 中设置 PROXY_HOST 和 PROXY_PORT" >&2
+      return 1
+    fi
+    export http_proxy="$proxy_url"
+    export https_proxy="$proxy_url"
+    export HTTP_PROXY="$proxy_url"
+    export HTTPS_PROXY="$proxy_url"
+    echo "proxy set: $proxy_url"
     ;;
   unset | reset | off)
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
@@ -184,3 +194,10 @@ if command -v fzf >/dev/null 2>&1; then
     source /usr/share/doc/fzf/examples/key-bindings.zsh
   fi
 fi
+
+# 每台电脑本地自定义配置（不提交到 Git；存在则加载）
+_dotfiles_zshrc_dir="${${(%):-%x}:A:h}"
+if [[ -r "$_dotfiles_zshrc_dir/.config/.zshrc.diy" ]]; then
+  source "$_dotfiles_zshrc_dir/.config/.zshrc.diy"
+fi
+unset _dotfiles_zshrc_dir
