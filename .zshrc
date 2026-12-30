@@ -110,6 +110,7 @@ source ${ZIM_HOME}/init.zsh
 # ===== 从 .bashrc 迁移的自定义配置 =====
 
 alias vi='nvim'
+alias o='opencode'
 
 # eza aliases（放在 Zim utility 初始化之后，覆盖默认 ls/grep aliases）
 if command -v eza >/dev/null 2>&1; then

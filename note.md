@@ -17,6 +17,12 @@
 - htop: top 替代品
 - lazygit
 
+"网络测试工具"
+- nmap
+- nc
+- tcpdump
+- nslookup: DNS查询，name server look up
+
 ## tmux
 
 - 主配置：`~/.config/tmux/tmux.conf`
@@ -60,3 +66,28 @@
 ## yazi/ranger
 
 
+
+# 常用命令
+## nmap
+- `nmap -sn 192.168.0.1/24`：扫描网段内存活的主机。（-sn 表示不扫描端口，只做主机存活探测; 另外有 -sP 表示不做ping，适合ban ping的网络场景）
+- `nmap 192.168.0.1`: 不加参数，默认扫描主机常见端口。(-sS root权限默认扫描方式,SYN半开扫描，不做完整tcp连接； 非root权限执行时默认使用 -sT 参数，使用tcp全连接探测)
+
+## tcpdump
+- `tcpdump -i eth0 -nn -w output_path 'src/dst host 192.168.1.1 and port 80 and tcp'`
+- -i: 指定网卡
+- -nn: -n不做域名解析，-nn不做域名解析&端口解析
+- -w: 指定抓包输出路径，不加-w默认不保存数据包。
+
+## tar
+- `tar -czvf a.tar.gz dir/`: -c --create创建，-z --gzip 使用gzip压缩，-v --verbose 详细， -f --file 文件名（后面紧跟压缩文件名）
+- `tar -xzvf a.tar.gz -C /dir/`: -x --extract 解压缩， -C 指定目录，如果不指定则解压在当前目录
+
+## 其他常用
+- ps aux | grep xx : 查进程
+- ss -tlnp | grep xx : 查端口, -t --tcp, -l --listen, -n numeric 不做名称解析，以数字形式显示ip和端口, -p --processes 显示占用端口的进程名和pid
+- nc -zv 192.168.1.1 22 : 测试端口连通性
+- curl -I www.baidu.com : 测试http站点状态，-I --head只显示响应头
+- mkdir -p /xx/xx : -p 递归创建目录, --parents，表示一并创建父目录
+- cp -r /xx/xx/ /yy : -r 拷贝文件夹需要加 -r --recursive 递归
+- grep -i xxx ： -i --ignore 忽略大小写
+- ln -s target link : -s创建软链接，不加创建硬链接。（ln -sfn new-version current 强制更新软链接指向新目标）
